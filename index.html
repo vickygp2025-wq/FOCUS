@@ -1,1 +1,374 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOCUS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 system-ui,sans-serif;background:#f7f7ef;color:#26382b}
+header{max-width:1080px;margin:auto;padding:24px;display:flex;align-items:center;gap:20px;border-bottom:1px solid #d9dfd2}
+header strong{font:bold 25px Georgia,serif;letter-spacing:-1px}
+header span{margin-left:auto}
+main{max-width:1080px;margin:auto;padding:24px}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:32px;border-bottom:1px solid #d9dfd2}
+button,input{font:inherit;padding:9px 14px;border:1px solid #a8b8a6;border-radius:6px}
+button{background:#315b43;color:white;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+nav button{background:transparent;color:inherit;border:0;border-radius:0;border-bottom:2px solid transparent}
+nav button.active{border-color:#315b43;font-weight:bold}
+.hero{background:#e5ebda;padding:32px;border-radius:8px;color:#294735}
+.hero h1{font:normal 42px Georgia,serif;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
+.card{background:#fffef8;padding:22px;border:1px solid #d9dfd2;border-radius:8px;margin-bottom:12px}
+h1,h2,h3{margin:0 0 12px;line-height:1.2}
+h1,h2{font-family:Georgia,serif;font-weight:normal}
+small{letter-spacing:1px}
+.big{font:36px Georgia,serif;margin-top:10px}
+.notice{padding:14px;border-left:3px solid #7c9474;background:#e9eddf;margin:16px 0}
+a{color:#315b43}
+input{max-width:100%;background:inherit;color:inherit}
+footer{padding:20px;text-align:center;color:#748174}
+#timer{font:60px Georgia,serif;font-variant-numeric:tabular-nums}
+.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+body.dark{background:#18251e;color:#e8eee2}
+.dark .card{background:#24372b;border-color:#405344}
+.dark .hero,.dark .notice{background:#304a36;color:#e8eee2}
+.dark a{color:#b9d9ad}
+</style>
 
+<header>
+<strong>focus.</strong>
+<span id="balance"></span>
+<button onclick="theme()">◐ Theme</button>
+</header>
+
+<main>
+<nav id="nav"></nav>
+<section id="page"></section>
+</main>
+
+<footer>FOCUS · Your time belongs to you.</footer>
+
+<script>
+const shop=[
+['Mini Escape',200,15],
+['Shorts Booster',300,0],
+['Insta Escape',450,30],
+['Freedom Hour',750,60],
+['Golden Evening',1800,180],
+['Freedom Day',4000,1440],
+['Freedom Weekend',10000,2880]
+];
+
+const today=()=>new Date().toLocaleDateString('en-CA');
+
+let s={
+xp:0,habits:[],inventory:[],logs:[],
+dark:false,goal:'',streak:0,last:'',
+shorts:0,day:today(),until:0,end:0,
+duration:25,remaining:1500
+};
+
+try{
+Object.assign(s,JSON.parse(localStorage.getItem('focus-v1')||'{}'))
+}catch(e){}
+
+let tab='Home';
+
+function save(){
+try{
+localStorage.setItem('focus-v1',JSON.stringify(s))
+}catch(e){}
+document.getElementById('balance').textContent=s.xp+' XP'
+}
+
+function esc(x){
+return String(x).replace(/[&<>"']/g,c=>({
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;'
+}[c]))
+}
+
+function award(n,label){
+s.xp+=n;
+s.logs.push({date:today(),label,n});
+save()
+}
+
+function theme(){
+s.dark=!s.dark;
+render()
+}
+
+function rollover(){
+if(s.day!==today()){
+s.day=today();
+s.shorts=0;
+s.habits.forEach(h=>h.done=false);
+save()
+}
+}
+
+function render(){
+rollover();
+document.body.classList.toggle('dark',s.dark);
+save();
+
+nav.innerHTML=[
+'Home','Protection','Freedom Shop',
+'Inventory','Productivity','Settings'
+].map(t=>`<button class="${t===tab?'active':''}" onclick="tab='${t}';render()">${t}</button>`).join('');
+
+let html='';
+
+if(tab==='Home')html=`
+<div class="hero">
+<small>YOUR DAILY SPACE</small>
+<h1>Make room for life.</h1>
+<p>A little less scrolling, a little more living.</p>
+</div>
+
+<div class="grid">
+<div class="card">
+XP balance
+<div class="big">${s.xp}</div>
+</div>
+<div class="card">
+Self-reported streak
+<div class="big">${s.streak} days</div>
+</div>
+<div class="card">
+Daily Shorts log
+<div class="big">${s.shorts}/5</div>
+</div>
+</div>
+
+<div class="card">
+<h2>Daily check-in</h2>
+<p>Did you meet your 15-minute distraction goal today? This is self-reported.</p>
+<button ${s.last===today()?'disabled':''} onclick="checkin()">
+${s.last===today()?'Completed':'Yes, +100 XP'}
+</button>
+</div>
+
+<div class="notice">
+Dashboard only: external blocking is not connected.
+</div>`;
+
+if(tab==='Protection')html=`
+<h1>Protection</h1>
+
+<div class="notice">
+This website cannot enforce restrictions inside other websites or apps. These are your planned rules, not active protection.
+</div>
+
+<div class="grid">
+<div class="card">
+<h2>YouTube</h2>
+<p>Educational videos · 5 Shorts daily · No endless feed</p>
+<button onclick="logshort()" ${s.shorts>=5?'disabled':''}>
+Log one Short (${s.shorts}/5)
+</button>
+<p>
+<a href="https://www.youtube.com/results?search_query=educational" target="_blank" rel="noopener">
+Open YouTube search
+</a>
+</p>
+</div>
+
+<div class="card">
+<h2>Instagram</h2>
+<p>Messages and friends only · No recommendations</p>
+<a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener">
+Open messages
+</a>
+</div>
+</div>`;
+
+if(tab==='Freedom Shop')html=`
+<h1>Freedom Shop</h1>
+<p>Spend earned XP, not money. Passes are recorded here; actual blocking is not connected.</p>
+
+<div class="grid">
+${shop.map((p,i)=>`
+<div class="card">
+<h3>${p[0]}</h3>
+<p>${p[2]?p[2]+' minutes of planned freedom':'5 extra Shorts (planned)'}</p>
+<button ${s.xp<p[1]?'disabled':''} onclick="buy(${i})">
+Buy · ${p[1]} XP
+</button>
+</div>`).join('')}
+</div>`;
+
+if(tab==='Inventory')html=`
+<h1>Your wallet</h1>
+<div class="notice" id="passStatus"></div>
+
+${s.inventory.length?s.inventory.map((i,j)=>`
+<div class="card line">
+<strong>${shop[i][0]}</strong>
+<button disabled>Requires connected protection</button>
+</div>`).join(''):'<p>No passes yet. Earn XP and visit the shop.</p>'}`;
+
+if(tab==='Productivity')html=`
+<h1>Productivity</h1>
+
+<div class="card">
+<h2>Focus timer</h2>
+<div id="timer"></div>
+<div class="line">
+<button onclick="preset(25)">25 min</button>
+<button onclick="preset(5)">5 min break</button>
+<button onclick="start()">Start</button>
+<button onclick="pause()">Pause</button>
+<button onclick="preset(s.duration)">Reset</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Daily habits</h2>
+<form onsubmit="event.preventDefault();addHabit(this.elements.h.value)">
+<input name="h" required maxlength="80" placeholder="New habit">
+<button>Add</button>
+</form>
+
+${s.habits.map((h,i)=>`
+<div class="line">
+<button ${h.done?'disabled':''} onclick="habit(${i})">
+${h.done?'✓':'Complete'}
+</button>
+${esc(h.name)}
+</div>`).join('')}
+</div>
+
+<div class="card">
+<h2>Personal goal</h2>
+<input id="goal" value="${esc(s.goal)}" placeholder="What matters to you?">
+<button onclick="s.goal=document.getElementById('goal').value;save()">Save</button>
+</div>`;
+
+if(tab==='Settings')html=`
+<h1>Settings & reports</h1>
+
+<div class="card">
+<h2>Privacy</h2>
+<p>Progress is stored in this browser only. No account, advertising or cloud sync. No parental enforcement is installed.</p>
+<button onclick="theme()">Switch theme</button>
+</div>
+
+<div class="card">
+<h2>Last 7 days</h2>
+${s.logs.filter(l=>Date.now()-new Date(l.date).getTime()<7*86400000).map(l=>`
+<p>${esc(l.date)} · ${esc(l.label)} · +${l.n} XP</p>
+`).join('')||'<p>No activity yet.</p>'}
+<button onclick="exportData()">Export report</button>
+</div>`;
+
+page.innerHTML=html;
+tick()
+}
+
+function checkin(){
+if(s.last===today())return;
+let y=new Date();
+y.setDate(y.getDate()-1);
+s.streak=s.last===y.toLocaleDateString('en-CA')?s.streak+1:1;
+s.last=today();
+award(100,'Daily check-in');
+
+let b={
+3:100,
+7:300,
+14:750,
+30:2000,
+60:5000,
+100:10000
+}[s.streak];
+
+if(b)award(b,'Streak bonus');
+render()
+}
+
+function logshort(){
+rollover();
+if(s.shorts<5)s.shorts++;
+render()
+}
+
+function buy(i){
+if(s.xp<shop[i][1])return;
+s.xp-=shop[i][1];
+s.inventory.push(i);
+render()
+}
+
+function addHabit(name){
+if(!name.trim())return;
+s.habits.push({name:name.trim(),done:false});
+render()
+}
+
+function habit(i){
+if(s.habits[i].done)return;
+s.habits[i].done=true;
+award(20,'Habit: '+s.habits[i].name);
+render()
+}
+
+function preset(m){
+s.duration=m;
+s.remaining=m*60;
+s.end=0;
+save();
+tick()
+}
+
+function start(){
+if(!s.end&&s.remaining>0){
+s.end=Date.now()+s.remaining*1000;
+save();
+tick()
+}
+}
+
+function pause(){
+if(s.end){
+s.remaining=Math.max(0,Math.ceil((s.end-Date.now())/1000));
+s.end=0;
+save();
+tick()
+}
+}
+
+function tick(){
+if(s.end){
+s.remaining=Math.max(0,Math.ceil((s.end-Date.now())/1000));
+if(!s.remaining){
+s.end=0;
+if(s.duration===25)award(25,'Focus session');
+else save()
+}
+}
+
+let t=document.getElementById('timer');
+if(t)t.textContent=Math.floor(s.remaining/60)+':'+String(s.remaining%60).padStart(2,'0');
+
+let p=document.getElementById('passStatus');
+if(p)p.textContent='Pass activation is unavailable until real protection is connected.'
+}
+
+function exportData(){
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(s.logs,null,2)],{type:'application/json'}));
+a.download='focus-report.json';
+a.click();
+URL.revokeObjectURL(a.href)
+}
+
+setInterval(tick,500);
+render();
+</script>
+</html>
